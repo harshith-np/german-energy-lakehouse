@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      live:
+        description: Also load live SMARD and DWD data
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_LOCKED: "1"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+
+  # Builds and tests every model on five weeks of real data stored in the repository.
+  dbt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      LAKEHOUSE_DIR: ${{ github.workspace }}/data
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: mkdir -p data && cp -r tests/fixtures/bronze data/
+      - run: uv run lakehouse build
+      - run: uv run lakehouse dashboard
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-sample
+          path: site/
+
+  # On request only, so an outage at SMARD or DWD never blocks a pull request.
+  live:
+    if: github.event_name == 'workflow_dispatch' && inputs.live
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run lakehouse run
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-live
+          path: site/

@@ -1,0 +1,90 @@
+version: 2
+
+models:
+  - name: slv_smard_observations
+    description: Latest published value per SMARD series and interval. Timestamps are interval starts in UTC.
+    data_tests:
+      - not_empty
+      - unique_grain:
+          arguments: {columns: [series, resolution, start_utc]}
+
+  - name: slv_hours
+    description: Continuous hourly spine with German local time.
+    data_tests:
+      - not_empty
+      - unique_grain:
+          arguments: {columns: [hour_utc]}
+
+  - name: slv_generation_hourly
+    description: Realised generation per hour and technology, in MWh.
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [hour_utc, technology]}
+    columns:
+      - name: generation_mwh
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 100000}
+
+  - name: slv_day_ahead_prices_hourly
+    description: Day-ahead price for the DE-LU bidding zone, with the count of negative quarter-hours.
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [hour_utc]}
+    columns:
+      - name: price_eur_mwh
+        description: Bounds are the harmonised limits of the European day-ahead auction.
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: -500, max_value: 5000}
+
+  - name: slv_wind_hourly
+    description: DWD hourly mean wind speed per station.
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [station_id, hour_utc]}
+    columns:
+      - name: station_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dwd_stations'), field: station_id}
+      - name: wind_speed_ms
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 60}
+
+  - name: slv_air_temperature_hourly
+    description: DWD hourly air temperature and humidity per station.
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [station_id, hour_utc]}
+    columns:
+      - name: station_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dwd_stations'), field: station_id}
+      - name: temperature_c
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: -40, max_value: 45}
+
+  - name: slv_solar_radiation_hourly
+    description: DWD global radiation per station, realigned from true solar time to UTC hours.
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [station_id, hour_utc]}
+    columns:
+      - name: station_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dwd_stations'), field: station_id}
+      - name: global_radiation_w_m2
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 1200}
+
+  - name: slv_weather_national_hourly
+    description: Unweighted station mean per hour. Null when fewer than half the stations reported.
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [hour_utc]}

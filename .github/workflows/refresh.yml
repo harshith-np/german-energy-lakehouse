@@ -1,0 +1,54 @@
+name: Daily refresh
+
+on:
+  schedule:
+    # DWD renews its files at about 08:35-08:50. The odd minute avoids GitHub's busy full hours.
+    - cron: "23 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  UV_LOCKED: "1"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  # A failed download or dbt test stops here, so the last good dashboard stays online.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - id: week
+        run: echo "key=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      # Bronze carries over within a week. Each new week loads everything again, which picks up
+      # older SMARD revisions and keeps the cache small.
+      - uses: actions/cache@v6
+        with:
+          path: data/bronze
+          key: bronze-${{ steps.week.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bronze-${{ steps.week.outputs.key }}-
+      - run: uv run lakehouse run
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

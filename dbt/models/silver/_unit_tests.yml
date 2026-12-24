@@ -1,0 +1,92 @@
+version: 2
+
+unit_tests:
+  - name: smard_keeps_latest_revision_and_drops_nulls
+    model: slv_smard_observations
+    given:
+      - input: ref('smard_series')
+        rows:
+          - {filter_id: 410, region: DE, resolution: hour, series: load, category: load}
+      - input: ref('brz_smard')
+        rows:
+          # 2024-01-01 00:00 UTC, published and later revised
+          - {filter_id: 410, region: DE, resolution: hour, ts_ms: 1704067200000, value: 100, ingested_at: "2024-01-02 00:00:00"}
+          - {filter_id: 410, region: DE, resolution: hour, ts_ms: 1704067200000, value: 105, ingested_at: "2024-01-09 00:00:00"}
+          # 01:00 UTC, not published yet
+          - {filter_id: 410, region: DE, resolution: hour, ts_ms: 1704070800000, value: null, ingested_at: "2024-01-09 00:00:00"}
+    expect:
+      rows:
+        - {series: load, start_utc: "2024-01-01 00:00:00", value: 105}
+
+  - name: hours_handle_both_clock_changes
+    model: slv_hours
+    given:
+      - input: ref('slv_smard_observations')
+        format: sql
+        rows: |
+          select 'hour' as resolution, timestamp '2024-03-31 00:00' as start_utc
+          union all select 'hour', timestamp '2024-03-31 01:00'
+    expect:
+      rows:
+        # 02:00 local does not exist on this day
+        - {hour_utc: "2024-03-31 00:00:00", hour_local: "2024-03-31 01:00:00", hour_of_day_local: 1}
+        - {hour_utc: "2024-03-31 01:00:00", hour_local: "2024-03-31 03:00:00", hour_of_day_local: 3}
+
+  - name: retired_technology_is_zero_but_missing_data_is_null
+    model: slv_generation_hourly
+    given:
+      - input: ref('slv_hours')
+        rows:
+          - {hour_utc: "2024-01-01 12:00:00", date_local: "2024-01-01"}
+      - input: ref('smard_series')
+        rows:
+          - {series: nuclear, category: generation, is_renewable: false, retired_on: "2023-04-16"}
+          - {series: solar, category: generation, is_renewable: true, retired_on: null}
+      - input: ref('slv_smard_observations')
+        rows: []
+    expect:
+      rows:
+        - {technology: nuclear, generation_mwh: 0}
+        - {technology: solar, generation_mwh: null}
+
+  - name: negative_quarters_are_counted_inside_a_positive_hour
+    model: slv_day_ahead_prices_hourly
+    given:
+      - input: ref('slv_smard_observations')
+        rows:
+          - {series: day_ahead_price, resolution: hour, start_utc: "2025-10-04 10:00:00", value: 2}
+          - {series: day_ahead_price, resolution: quarterhour, start_utc: "2025-10-04 10:00:00", value: 10}
+          - {series: day_ahead_price, resolution: quarterhour, start_utc: "2025-10-04 10:15:00", value: 4}
+          - {series: day_ahead_price, resolution: quarterhour, start_utc: "2025-10-04 10:30:00", value: 0}
+          - {series: day_ahead_price, resolution: quarterhour, start_utc: "2025-10-04 10:45:00", value: -6}
+    expect:
+      rows:
+        - {hour_utc: "2025-10-04 10:00:00", is_negative_price: false, negative_quarters: 1, quarter_mean_eur_mwh: 2}
+
+  - name: historical_wind_wins_and_minus_999_is_null
+    model: slv_wind_hourly
+    given:
+      - input: ref('brz_dwd_wind')
+        rows:
+          - {stations_id: "691", mess_datum: "2025010100", f: "5.0", d: "200", source_url: "x/historical/a.zip", ingested_at: "2026-01-01 00:00:00"}
+          - {stations_id: "691", mess_datum: "2025010100", f: "4.0", d: "200", source_url: "x/recent/a.zip", ingested_at: "2026-02-01 00:00:00"}
+          - {stations_id: "691", mess_datum: "2025010101", f: "-999", d: "-999", source_url: "x/recent/a.zip", ingested_at: "2026-02-01 00:00:00"}
+    expect:
+      rows:
+        - {station_id: "00691", hour_utc: "2025-01-01 00:00:00", wind_speed_ms: 5.0}
+        - {station_id: "00691", hour_utc: "2025-01-01 01:00:00", wind_speed_ms: null}
+
+  - name: solar_interval_is_split_over_utc_hours
+    model: slv_solar_radiation_hourly
+    given:
+      - input: ref('brz_dwd_solar')
+        rows:
+          # Intervals 10:15-11:15 and 11:15-12:15. 36 J/cm2 in an hour is 100 W/m2.
+          - {stations_id: "691", mess_datum: "2025060111:15", fg_lberg: "36.0", ingested_at: "2026-01-01 00:00:00"}
+          - {stations_id: "691", mess_datum: "2025060112:15", fg_lberg: "72.0", ingested_at: "2026-01-01 00:00:00"}
+    expect:
+      rows:
+        # Hour 10 is covered for 45 minutes. Hour 11 mixes 15 and 45 minutes: 25 + 150.
+        # Hour 12 is covered for only 15 minutes, so it is dropped.
+        - {station_id: "00691", hour_utc: "2025-06-01 10:00:00", global_radiation_w_m2: 100}
+        - {station_id: "00691", hour_utc: "2025-06-01 11:00:00", global_radiation_w_m2: 175}

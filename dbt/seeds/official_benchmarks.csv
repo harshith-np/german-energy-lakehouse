@@ -1,0 +1,9 @@
+year,metric,expected,tolerance,source
+2024,negative_price_hours,457,0,https://www.bundesnetzagentur.de/1087156
+2025,negative_price_hours,573,0,https://www.bundesnetzagentur.de/1087156
+2024,avg_price_eur_mwh,78.51,0.01,https://www.bundesnetzagentur.de/1087156
+2025,avg_price_eur_mwh,89.32,0.01,https://www.bundesnetzagentur.de/1087156
+2024,renewable_share_pct,58.5,0.3,https://www.bundesnetzagentur.de/1087156
+2025,renewable_share_pct,58.8,0.3,https://www.bundesnetzagentur.de/1087156
+2024,generation_twh,437.7,1.0,https://www.bundesnetzagentur.de/1087156
+2025,generation_twh,437.6,1.0,https://www.bundesnetzagentur.de/1087156

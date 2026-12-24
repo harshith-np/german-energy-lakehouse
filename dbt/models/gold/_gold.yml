@@ -1,0 +1,71 @@
+version: 2
+
+models:
+  - name: fct_power_hourly
+    description: One row per hour with generation, load, price and national weather.
+    data_tests:
+      - not_empty
+      - unique_grain:
+          arguments: {columns: [hour_utc]}
+    columns:
+      - name: generation_mwh
+        data_tests:
+          - no_interior_gaps:
+              arguments: {order_by: hour_utc}
+      - name: load_mwh
+        data_tests:
+          - no_interior_gaps:
+              arguments: {order_by: hour_utc}
+      - name: price_eur_mwh
+        data_tests:
+          - no_interior_gaps:
+              arguments: {order_by: hour_utc}
+      - name: renewable_share_of_generation
+        description: Renewable MWh divided by total generation. The Bundesnetzagentur's headline definition.
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 1}
+      - name: renewable_share_of_load
+        description: Renewable MWh divided by grid load. Can exceed 1 when Germany exports.
+        data_tests:
+          - accepted_range:
+              arguments: {min_value: 0, max_value: 2}
+      - name: is_negative_price
+        description: True when the hourly day-ahead price is below zero. Zero itself does not count.
+
+  - name: agg_power_daily
+    description: Daily metrics in German local days (23 or 25 hours at clock changes).
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [date_local]}
+
+  - name: agg_power_monthly
+    description: Monthly metrics. Shares are ratios of sums, not averages of hourly shares.
+    data_tests:
+      - not_empty
+      - unique_grain:
+          arguments: {columns: [month_local]}
+
+  - name: agg_generation_mix_monthly
+    description: Monthly generation per technology.
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [month_local, technology]}
+
+  - name: agg_negative_prices_by_hour
+    description: Negative-price hours by month and local hour of day.
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [month_local, hour_of_day_local]}
+
+  - name: agg_negative_prices_by_renewable_share
+    description: Negative-price hours by month and renewable-share bucket of ten points.
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [month_local, share_bucket]}
+
+  - name: agg_negative_prices_by_weather
+    description: Negative-price hours by month, wind bin and radiation bin.
+    data_tests:
+      - unique_grain:
+          arguments: {columns: [month_local, wind_bin, radiation_bin]}

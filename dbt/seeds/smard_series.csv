@@ -1,0 +1,17 @@
+filter_id,region,resolution,series,category,is_renewable,retired_on
+1223,DE,hour,lignite,generation,false,
+1224,DE,hour,nuclear,generation,false,2023-04-16
+1225,DE,hour,wind_offshore,generation,true,
+1226,DE,hour,hydro,generation,true,
+1227,DE,hour,other_conventional,generation,false,
+1228,DE,hour,other_renewable,generation,true,
+4066,DE,hour,biomass,generation,true,
+4067,DE,hour,wind_onshore,generation,true,
+4068,DE,hour,solar,generation,true,
+4069,DE,hour,hard_coal,generation,false,
+4070,DE,hour,pumped_storage,generation,false,
+4071,DE,hour,gas,generation,false,
+410,DE,hour,load,load,,
+4359,DE,hour,residual_load,load,,
+4169,DE-LU,hour,day_ahead_price,price,,
+4169,DE-LU,quarterhour,day_ahead_price,price,,

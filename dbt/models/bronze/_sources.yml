@@ -1,0 +1,12 @@
+version: 2
+
+sources:
+  - name: landing
+    description: Append-only Parquet written by the `lakehouse ingest` command, one file per run.
+    config:
+      external_location: "read_parquet('{{ env_var('LAKEHOUSE_DIR', 'data') }}/bronze/{name}/run=*/*.parquet', hive_partitioning = true)"
+    tables:
+      - name: smard
+      - name: dwd_wind
+      - name: dwd_air_temperature
+      - name: dwd_solar

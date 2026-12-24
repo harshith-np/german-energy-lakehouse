@@ -1,0 +1,35 @@
+name: german_energy
+version: "0.1.0"
+config-version: 2
+profile: german_energy
+require-dbt-version: [">=1.10.0", "<2.0.0"]
+
+model-paths: [models]
+seed-paths: [seeds]
+macro-paths: [macros]
+test-paths: [tests]
+
+vars:
+  start_date: "2023-01-01"
+
+models:
+  german_energy:
+    bronze:
+      +materialized: view
+      +schema: bronze
+    silver:
+      +materialized: external
+      +schema: silver
+    gold:
+      +materialized: external
+      +schema: gold
+
+seeds:
+  german_energy:
+    +schema: seeds
+    dwd_stations:
+      +column_types: {station_id: varchar}
+    smard_series:
+      +column_types: {is_renewable: boolean, retired_on: date}
+    official_benchmarks:
+      +column_types: {expected: double, tolerance: double}

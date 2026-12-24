@@ -1,0 +1,29 @@
+version: 2
+
+unit_tests:
+  - name: share_is_null_when_a_technology_is_missing
+    description: Hour 0 is complete, hour 1 lacks lignite and must not report a share of 100%.
+    model: fct_power_hourly
+    given:
+      - input: ref('slv_hours')
+        rows:
+          - {hour_utc: "2024-06-01 00:00:00"}
+          - {hour_utc: "2024-06-01 01:00:00"}
+      - input: ref('slv_generation_hourly')
+        rows:
+          - {hour_utc: "2024-06-01 00:00:00", technology: solar, is_renewable: true, generation_mwh: 60}
+          - {hour_utc: "2024-06-01 00:00:00", technology: lignite, is_renewable: false, generation_mwh: 40}
+          - {hour_utc: "2024-06-01 01:00:00", technology: solar, is_renewable: true, generation_mwh: 60}
+          - {hour_utc: "2024-06-01 01:00:00", technology: lignite, is_renewable: false, generation_mwh: null}
+      - input: ref('slv_smard_observations')
+        rows:
+          - {start_utc: "2024-06-01 00:00:00", series: load, category: load, value: 50}
+          - {start_utc: "2024-06-01 01:00:00", series: load, category: load, value: 50}
+      - input: ref('slv_day_ahead_prices_hourly')
+        rows: []
+      - input: ref('slv_weather_national_hourly')
+        rows: []
+    expect:
+      rows:
+        - {hour_utc: "2024-06-01 00:00:00", renewable_share_of_generation: 0.6, renewable_share_of_load: 1.2}
+        - {hour_utc: "2024-06-01 01:00:00", renewable_share_of_generation: null, renewable_share_of_load: null}

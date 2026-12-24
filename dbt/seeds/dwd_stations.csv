@@ -1,0 +1,21 @@
+station_id,station_name,state,latitude,longitude,elevation_m
+00183,Arkona,Mecklenburg-Vorpommern,54.6791,13.4344,42
+00662,Braunschweig,Niedersachsen,52.2915,10.4464,81
+00691,Bremen,Bremen,53.0451,8.7981,4
+00853,Chemnitz,Sachsen,50.7913,12.8720,416
+01048,Dresden-Klotzsche,Sachsen,51.1278,13.7543,228
+01420,Frankfurt/Main,Hessen,50.0259,8.5213,100
+01684,Görlitz,Sachsen,51.1621,14.9506,239
+01975,Hamburg-Fuhlsbüttel,Hamburg,53.6332,9.9881,11
+02712,Konstanz,Baden-Württemberg,47.6952,9.1307,428
+02932,Leipzig/Halle,Sachsen,51.4347,12.2396,131
+03015,Lindenberg,Brandenburg,52.2085,14.1180,98
+03631,Norderney,Niedersachsen,53.7123,7.1519,12
+03668,Nürnberg,Bayern,49.5030,11.0549,314
+03987,Potsdam,Brandenburg,52.3812,13.0622,81
+04271,Rostock-Warnemünde,Mecklenburg-Vorpommern,54.1803,12.0808,5
+04336,Saarbrücken-Ensheim,Saarland,49.2128,7.1077,319
+04466,Schleswig,Schleswig-Holstein,54.5275,9.5487,43
+04928,Stuttgart (Schnarrenberg),Baden-Württemberg,48.8281,9.2000,314
+05100,Trier-Petrisberg,Rheinland-Pfalz,49.7479,6.6583,261
+05705,Würzburg,Bayern,49.7704,9.9576,268

@@ -1,0 +1,9 @@
+german_energy:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('LAKEHOUSE_DIR', 'data') }}/lakehouse.duckdb"
+      threads: 4
+      settings:
+        TimeZone: UTC

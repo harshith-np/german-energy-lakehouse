@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>German power market: renewables and negative prices</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f6f6f5; --surface: #ffffff; --line: #e6e6e4; --axis: #c9c9c6;
+  --text: #191919; --muted: #666666; --renewable: #257de0; --negative: #f47230;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #101010; --surface: #191919; --line: #2c2c2c; --axis: #4a4a4a;
+    --text: #efefef; --muted: #9c9c9c; --renewable: #338ced; --negative: #e76624;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 48px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; text-wrap: balance; }
+h2 { font-size: 16px; margin: 0; }
+p { margin: 0; }
+.muted, .sub { color: var(--muted); }
+.sub { font-size: 13px; margin: 2px 0 12px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 22px 0 16px; padding: 0; border: 0; }
+.filters legend { position: absolute; clip-path: inset(50%); }
+.filters label { cursor: pointer; }
+.filters input { position: absolute; opacity: 0; }
+.filters span { display: block; padding: 6px 13px; border: 1px solid var(--axis); border-radius: 7px; background: var(--surface); }
+.filters input:checked + span { background: var(--text); color: var(--surface); border-color: var(--text); }
+.filters input:focus-visible + span, svg:focus-visible, td:focus-visible { outline: 2px solid var(--renewable); outline-offset: 2px; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.tile b { display: block; font-size: 30px; line-height: 1.25; font-weight: 600; }
+.tile small { color: var(--muted); font-size: 13px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.wide { grid-column: 1 / -1; }
+svg { display: block; width: 100%; }
+svg text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+svg text.strong { fill: var(--text); font-weight: 600; }
+.scroll { overflow-x: auto; }
+table { border-collapse: separate; border-spacing: 2px; width: 100%; font-variant-numeric: tabular-nums; }
+.heat { table-layout: fixed; }
+.heat th { font-weight: 400; font-size: 12px; color: var(--muted); padding: 0 2px; }
+.heat tbody th { text-align: right; padding-right: 8px; white-space: nowrap; }
+.heat td { height: 24px; border-radius: 3px; text-align: center; font-size: 13px; }
+.heat td:hover { outline: 2px solid var(--text); }
+#hours { min-width: 620px; } #hours col:first-child { width: 42px; }
+#weather td { height: 40px; } #weather col:first-child { width: 104px; }
+.data { border-spacing: 0; font-size: 13px; }
+.data th, .data td { text-align: right; padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.data th:first-child, .data td:first-child { text-align: left; }
+summary { cursor: pointer; font-weight: 600; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 7px; padding: 7px 10px; font-size: 13px; box-shadow: 0 3px 12px #0003; max-width: 250px; z-index: 2; }
+#tip b { display: block; font-size: 15px; }
+footer { margin-top: 20px; font-size: 13px; color: var(--muted); }
+footer a { color: inherit; }
+@media (max-width: 760px) { .tiles { grid-template-columns: 1fr 1fr; } .grid { grid-template-columns: 1fr; } .tile b { font-size: 24px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>German power market: renewables and negative prices</h1>
+  <p class="muted" id="through"></p>
+  <fieldset class="filters" id="filters"><legend>Period</legend></fieldset>
+  <section class="tiles" id="tiles" aria-live="polite"></section>
+  <section class="grid">
+    <article class="card"><h2>Renewable share of generation</h2><p class="sub">Percent of all electricity generated, by month</p><div id="share"></div></article>
+    <article class="card"><h2>Hours with a negative price</h2><p class="sub">Hourly day-ahead price below zero, by month</p><div id="negative"></div></article>
+    <article class="card wide"><h2>When prices go negative</h2><p class="sub">Percent of hours with a negative price, by calendar month and hour of day (German time). Stronger orange means more often.</p><div class="scroll"><table class="heat" id="hours"></table></div></article>
+    <article class="card"><h2>Negative prices by renewable share</h2><p class="sub">Percent of hours with a negative price, grouped by renewable share in that hour</p><div id="buckets"></div></article>
+    <article class="card"><h2>Negative prices by weather</h2><p class="sub">Percent of hours with a negative price, by mean solar radiation (W/m²) and wind speed at 20 DWD stations</p><table class="heat" id="weather"></table></article>
+    <details class="card wide"><summary>Monthly figures as a table</summary><div class="scroll"><table class="data" id="table"></table></div></details>
+  </section>
+  <footer>
+    Power data: Bundesnetzagentur | <a href="https://www.smard.de">SMARD.de</a>, CC BY 4.0. Weather data: <a href="https://opendata.dwd.de">Deutscher Wetterdienst</a>, CC BY 4.0, station values averaged.
+    <span id="notes"></span>
+  </footer>
+</main>
+<div id="tip" role="status" hidden></div>
+<script>
+const DATA = /*DATA*/null;
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const WIND = ["Under 2.5 m/s", "2.5 to 3.5", "3.5 to 5", "5 and over"];
+const SUN = ["Under 10", "10–200", "200–400", "400–600", "600+"];
+const MIN_HOURS = 20; // below this, a percentage says little
+const $ = id => document.getElementById(id);
+const sum = (rows, key) => rows.reduce((t, r) => t + (r[key] ?? 0), 0);
+const pct = (x, d = 1) => x == null || !isFinite(x) ? "–" : (100 * x).toFixed(d) + "%";
+const num = (x, d = 0) => x == null || !isFinite(x) ? "–" : x.toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+const label = m => MONTHS[+m.slice(5) - 1] + " " + m.slice(0, 4);
+
+function html(tag, attrs = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  e.append(...children);
+  return e;
+}
+function svg(tag, attrs = {}, text) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+const tip = $("tip");
+function showTip(x, y, value, lines) {
+  tip.replaceChildren(html("b", {}, value), ...lines.map(l => html("div", { class: "muted" }, l)));
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - r.width - 8)) + "px";
+  tip.style.top = (y - r.height - 12 < 8 ? y + 16 : y - r.height - 12) + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+
+function niceMax(v) {
+  const step = 10 ** Math.floor(Math.log10(v || 1));
+  return [1, 2, 4, 5, 8, 10].map(f => f * step).find(m => m >= v);
+}
+
+// Line or column chart. Points: {x label, tick, value, partial, tip lines}. Missing values stay gaps.
+function chart(host, points, { kind, color, format, max, name }) {
+  const W = host.clientWidth, H = 230, L = 42, R = 14, T = 20, B = 26;
+  const top = max ?? niceMax(Math.max(...points.map(p => p.value ?? 0), 0));
+  const band = (W - L - R) / points.length;
+  const X = i => L + band * (i + 0.5), Y = v => H - B - (H - T - B) * v / top;
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, height: H, tabindex: 0, role: "img",
+    "aria-label": `${name}. Use the arrow keys to read values; the table below lists them all.` });
+  for (let i = 0; i <= 4; i++) {
+    const v = top * i / 4;
+    root.append(svg("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: i ? "var(--line)" : "var(--axis)" }),
+      svg("text", { x: L - 7, y: Y(v) + 4, "text-anchor": "end" }, format(v)));
+  }
+  let lastTick = -99;
+  points.forEach((p, i) => {
+    if (p.tick && X(i) - lastTick > 38) { root.append(svg("text", { x: X(i), y: H - 7, "text-anchor": "middle" }, p.tick)); lastTick = X(i); }
+  });
+  const cursor = svg("line", { y1: T, y2: H - B, stroke: "var(--axis)", visibility: "hidden" });
+  root.append(cursor);
+  const marks = [];
+  if (kind === "line") {
+    let d = "", pen = false;
+    points.forEach((p, i) => { if (p.value == null) pen = false; else { d += `${pen ? "L" : "M"}${X(i)},${Y(p.value)}`; pen = true; } });
+    root.append(svg("path", { d, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  } else {
+    const w = Math.max(1, Math.min(24, band - 2));
+    points.forEach((p, i) => {
+      if (!p.value) return;
+      const x = X(i) - w / 2, y = Y(p.value), r = Math.min(4, w / 2, H - B - y);
+      marks[i] = svg("path", { fill: color, d: `M${x},${H - B}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${H - B}Z` });
+      if (p.partial) marks[i].setAttribute("opacity", 0.5);
+      root.append(marks[i]);
+    });
+  }
+  // Label only the peak.
+  const best = points.reduce((b, p, i) => p.value != null && (b < 0 || p.value > points[b].value) ? i : b, -1);
+  if (best >= 0 && points[best].value > 0) {
+    const x = Math.max(L + 20, Math.min(X(best), W - R - 20));
+    if (kind === "line") root.append(svg("circle", { cx: X(best), cy: Y(points[best].value), r: 4, fill: color, stroke: "var(--surface)", "stroke-width": 2 }));
+    root.append(svg("text", { x, y: Y(points[best].value) - 8, "text-anchor": "middle", class: "strong" }, format(points[best].value)));
+  }
+  const dot = svg("circle", { r: 5, fill: color, stroke: "var(--surface)", "stroke-width": 2, visibility: "hidden" });
+  if (kind === "line") root.append(dot);
+  let active = -1;
+  function select(i, x, y) {
+    marks[active]?.removeAttribute("stroke");
+    active = i;
+    const p = points[i];
+    if (kind === "line") {
+      cursor.setAttribute("x1", X(i)); cursor.setAttribute("x2", X(i)); cursor.setAttribute("visibility", "visible");
+      dot.setAttribute("visibility", p.value == null ? "hidden" : "visible");
+      dot.setAttribute("cx", X(i)); dot.setAttribute("cy", Y(p.value ?? 0));
+    } else marks[i]?.setAttribute("stroke", "var(--text)");
+    showTip(x, y, p.value == null ? "No data" : format(p.value, true), [p.x, ...p.lines]);
+  }
+  function clear() { marks[active]?.removeAttribute("stroke"); active = -1; cursor.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); hideTip(); }
+  root.addEventListener("pointermove", e => {
+    const box = root.getBoundingClientRect(), i = Math.floor((e.clientX - box.left - L) / band);
+    if (i >= 0 && i < points.length) select(i, e.clientX, e.clientY); else clear();
+  });
+  root.addEventListener("pointerleave", clear);
+  root.addEventListener("blur", clear);
+  root.addEventListener("keydown", e => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const i = active < 0 ? (step > 0 ? 0 : points.length - 1) : Math.max(0, Math.min(points.length - 1, active + step));
+    const box = root.getBoundingClientRect();
+    select(i, box.left + X(i), box.top + Y(points[i].value ?? 0));
+  });
+  host.replaceChildren(root);
+}
+
+// Heat table: cells[row][col] = {hours, negative}. Shading runs from zero to the largest share.
+function heat(table, rows, cols, cells, { numbers, describe }) {
+  const share = c => c.hours >= MIN_HOURS ? c.negative / c.hours : null;
+  const top = Math.max(...cells.flat().map(c => share(c) ?? 0)) || 1;
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const body = rows.map((name, r) => html("tr", {}, html("th", { scope: "row" }, name), ...cells[r].map((c, k) => {
+    const s = share(c), t = s == null ? 0 : s / top;
+    const td = html("td", { style: `background: color-mix(in oklab, var(--negative) ${(100 * t).toFixed(0)}%, var(--page)); color: ${dark && t < 0.85 ? "#efefef" : "#191919"}` });
+    const text = [describe(r, k), c.hours ? `${num(c.negative)} of ${num(c.hours)} hours` : "No such hours", ...(s == null && c.hours ? ["Too few hours for a percentage"] : [])];
+    td.setAttribute("aria-label", `${pct(s)}: ${text.join(", ")}`);
+    if (numbers) td.textContent = s == null ? "–" : pct(s, 0);
+    td.addEventListener("pointermove", e => showTip(e.clientX, e.clientY, pct(s), text));
+    td.addEventListener("pointerleave", hideTip);
+    return td;
+  })));
+  table.replaceChildren(html("colgroup", {}, html("col")),
+    html("thead", {}, html("tr", {}, html("td"), ...cols.map(c => html("th", { scope: "col" }, c)))), html("tbody", {}, ...body));
+}
+
+function pool(rows, match) { const r = rows.filter(match); return { hours: sum(r, "hours"), negative: sum(r, "negative") }; }
+
+function draw(period) {
+  hideTip();
+  const all = DATA.months;
+  const chosen = period === "all" ? all : period === "last12" ? all.filter(m => m.is_complete).slice(-12) : all.filter(m => m.month.startsWith(period));
+  const keep = new Set(chosen.map(m => m.month)), inside = r => keep.has(r.month);
+  const hours = sum(chosen, "price_hours"), negative = sum(chosen, "negative");
+  const price = chosen.reduce((t, m) => t + (m.price ?? 0) * m.price_hours, 0) / hours;
+  const solar = sum(chosen, "solar_value") / sum(chosen, "solar_mwh");
+  const tiles = [
+    ["Renewable share", pct(sum(chosen, "renewable") / sum(chosen, "generation")), `${num(sum(chosen, "renewable") / 1e6, 1)} of ${num(sum(chosen, "generation") / 1e6, 1)} TWh generated`],
+    ["Hours with a negative price", num(negative), `${pct(negative / hours)} of ${num(hours)} hours`],
+    ["Average day-ahead price", `€${num(price, 2)}`, "per MWh, all hours weighted equally"],
+    ["Average price for solar power", `€${num(solar, 2)}`, `per MWh, ${pct(solar / price, 0)} of the average price`],
+  ];
+  $("tiles").replaceChildren(...tiles.map(([a, b, c]) => html("div", { class: "card tile" }, html("span", {}, a), html("b", {}, b), html("small", {}, c))));
+
+  const years = new Set(chosen.map(m => m.month.slice(0, 4))).size;
+  const tick = m => years > 2 ? (m.month.endsWith("-01") ? m.month.slice(0, 4) : "") : MONTHS[+m.month.slice(5) - 1];
+  const partial = m => m.is_complete ? [] : ["Month not complete"];
+  chart($("share"), chosen.map(m => ({ x: label(m.month), tick: tick(m), value: m.generation ? m.renewable / m.generation : null, lines: partial(m) })),
+    { kind: "line", color: "var(--renewable)", max: 1, format: (v, full) => pct(v, full ? 1 : 0), name: "Renewable share by month" });
+  chart($("negative"), chosen.map(m => ({ x: label(m.month), tick: tick(m), value: m.negative, partial: !m.is_complete, lines: [`Lowest price €${num(m.min_price, 2)} per MWh`, ...partial(m)] })),
+    { kind: "bar", color: "var(--negative)", format: (v, full) => num(v) + (full ? " hours" : ""), name: "Negative-price hours by month" });
+
+  const byHour = DATA.by_hour.filter(inside);
+  heat($("hours"), MONTHS, [...Array(24).keys()].map(String),
+    MONTHS.map((_, m) => [...Array(24).keys()].map(h => pool(byHour, r => +r.month.slice(5) === m + 1 && r.hour === h))),
+    { numbers: false, describe: (m, h) => `${MONTHS[m]}, ${h}:00 to ${h + 1}:00` });
+
+  const byShare = DATA.by_share.filter(inside);
+  chart($("buckets"), [...Array(10).keys()].map(b => {
+    const c = pool(byShare, r => r.bucket === b), few = c.hours < MIN_HOURS;
+    return { x: `Renewable share ${b * 10}–${b * 10 + 10}%`, tick: `${b * 10}–${b * 10 + 10}`, value: few ? null : c.negative / c.hours, lines: [`${num(c.negative)} of ${num(c.hours)} hours`] };
+  }), { kind: "bar", color: "var(--negative)", max: 1, format: (v, full) => pct(v, full ? 1 : 0), name: "Negative-price frequency by renewable share" });
+
+  const byWeather = DATA.by_weather.filter(inside);
+  heat($("weather"), WIND, SUN, WIND.map((_, w) => SUN.map((_, s) => pool(byWeather, r => r.wind === w && r.sun === s))),
+    { numbers: true, describe: (w, s) => `Wind ${WIND[w].toLowerCase()}${w ? " m/s" : ""}, radiation ${SUN[s].toLowerCase()} W/m²` });
+
+  $("table").replaceChildren(
+    html("thead", {}, html("tr", {}, ...["Month", "Renewable share", "Generation (TWh)", "Load (TWh)", "Average price (€/MWh)", "Lowest price (€/MWh)", "Negative hours"].map(h => html("th", { scope: "col" }, h)))),
+    html("tbody", {}, ...chosen.map(m => html("tr", {}, ...[label(m.month) + (m.is_complete ? "" : " (to date)"), pct(m.renewable / m.generation), num(m.generation / 1e6, 1), num(m.load / 1e6, 1), num(m.price, 2), num(m.min_price, 2), num(m.negative)].map(v => html("td", {}, v))))));
+}
+
+const years = [...new Set(DATA.months.map(m => m.month.slice(0, 4)))];
+const options = [["all", "All data"], ["last12", "Last 12 full months"], ...years.map(y => [y, y])];
+let period = "all";
+for (const [value, text] of options) {
+  if (value === "last12" && DATA.months.filter(m => m.is_complete).length < 12) continue;
+  const input = html("input", { type: "radio", name: "period", value });
+  input.checked = value === period;
+  input.addEventListener("change", () => draw(period = value));
+  $("filters").append(html("label", {}, input, html("span", {}, text)));
+}
+const { power, weather } = DATA.through[0];
+$("through").textContent = `SMARD power data through ${power} German time, DWD weather through ${weather}.`;
+$("notes").textContent = "DWD publishes solar radiation about a month late, so the weather chart ends earlier than the others.";
+draw(period);
+let width = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; draw(period); } });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => draw(period));
+</script>
+</body>
+</html>
