@@ -50,6 +50,19 @@ jobs:
           name: dashboard-sample
           path: site/
 
+  # Runs the DAG in Airflow and proves a sample of the seeded failures. Uses no model.
+  airflow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: docker build -f airflow/Dockerfile -t energy-lakehouse-airflow .
+      - run: >
+          uv run healer check --workers 2 --only
+          logic_wrong_timezone config_source_path drift_dwd_column
+          dag_removed_argument escalate_smard_outage
+
   # On request only, so an outage at SMARD or DWD never blocks a pull request.
   live:
     if: github.event_name == 'workflow_dispatch' && inputs.live

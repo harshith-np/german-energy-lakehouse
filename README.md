@@ -66,6 +66,75 @@ To switch it on, push the project to GitHub and choose **Settings > Pages > Sour
 Start the first run from the **Actions** tab. GitHub pauses scheduled workflows in public repositories
 after 60 days without repository activity.
 
+## Airflow and the repair agent
+
+Airflow runs the same pipeline as a DAG in Docker, with dbt Core in its own environment inside the image:
+
+```sh
+docker compose up --build
+```
+
+Open http://localhost:8081 and trigger `energy_lakehouse`. This setup is for local use only.
+
+When a run fails, the repair agent reads the logs, finds the cause, tests a change in a sandbox and
+opens a draft pull request. It can't merge, so a person always decides.
+
+It runs on Claude, Gemini or a model on OpenRouter. The model name decides which:
+
+| `--model` | Credentials |
+|---|---|
+| `claude-opus-5-6` (default) | `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart` |
+| `gemini-helium`, `gemini-4-hydrogen` and others | `GEMINI_API_KEY` |
+| `vendor/model`, listed by `uv run healer models` | `OPENROUTER_API_KEY` |
+
+```sh
+uv run healer watch --model gemini-helium              # repairs new failures of the DAG on a local branch
+uv run healer watch --model gemini-helium --publish    # also opens the pull request, needs GITHUB_TOKEN
+```
+
+Set keys as environment variables, never in a file in this folder: Airflow mounts the folder. Free tiers
+may use what you send to improve their products, so don't use them on private code.
+
+The agent works on the committed state of `main` (change it with `--base`), not on uncommitted edits.
+
+`GITHUB_TOKEN` should be a fine-grained token for this repository only, with write access to contents
+and pull requests. Protect `main` on GitHub so that nothing merges without a review.
+
+**Safeguards**
+
+- Every trial run happens in a container that holds no credentials and mounts the code read-only.
+  Benchmark runs also have no network.
+- Live repairs download the full history, so each trial run takes about 2 minutes and up to 3 GB of memory.
+- The agent can't edit tests, test definitions or official benchmark figures.
+- It can only submit a change after the whole DAG has succeeded with it.
+- If no code change is right, for example during a SMARD outage, it escalates instead.
+
+### Fix rate
+
+`benchmark/faults.py` seeds 30 failures: 27 that can be repaired and 3 that need a person. They cover dbt
+SQL, dbt logic, configuration and seeds, Python ingestion, upstream API changes and Airflow itself. A fix
+counts only if the DAG succeeds, every gold table equals the healthy run and no check was lost.
+
+The fix rate has **not been measured yet**. This command measures it and writes `benchmark/RESULTS.md`:
+
+```sh
+uv run healer bench --model gemini-helium
+```
+
+Try one failure first with `--only sql_wrong_ref`. It counts towards the full run. When a free tier's daily
+limit is reached, the run pauses, and the same command continues it later, even in the middle of a repair.
+Progress is kept per model and code version. Limits, outages and missing keys never count as failed repairs.
+
+| Command | What it does |
+|---|---|
+| `uv run healer check` | Proves that every failure breaks the DAG and can be repaired. Uses no model |
+| `uv run healer bench --repeats 3` | Measures the agent, here with three attempts per failure |
+| `uv run healer bench --restart` | Discards the saved progress and starts again |
+| `uv run healer baseline` | Records the healthy gold tables again after an intended change |
+
+The failures were written for this project, so the rate says how the agent does on faults like these, not
+on every production incident. All of them have a single cause.
+
 ## Limits
 
 - National weather is the plain mean of 20 DWD stations, not weighted by installed capacity.

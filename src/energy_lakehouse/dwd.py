@@ -8,6 +8,7 @@ Values land as the strings DWD wrote; typing and missing-value handling belong t
 import csv
 import hashlib
 import io
+import os
 import re
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -21,7 +22,10 @@ import pyarrow as pa
 from . import storage
 from .http import get
 
-BASE_URL = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly"
+BASE_URL = os.environ.get(
+    "DWD_BASE_URL",
+    "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly",
+)
 
 
 @dataclass(frozen=True)

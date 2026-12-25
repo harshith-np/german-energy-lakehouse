@@ -4,6 +4,7 @@ SMARD serves each series as weekly JSON chunks, plus an index listing the chunk 
 Recent chunks are revised as data arrives, so the newest ones are always fetched again.
 """
 
+import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -15,7 +16,7 @@ from . import storage
 from .config import Series
 from .http import get
 
-BASE_URL = "https://www.smard.de/app/chart_data"
+BASE_URL = os.environ.get("SMARD_BASE_URL", "https://www.smard.de/app/chart_data")
 TABLE = "smard"
 REFRESH_CHUNKS = 6
 

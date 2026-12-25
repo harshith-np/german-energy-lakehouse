@@ -8,3 +8,7 @@ dbt/target/
 dbt/logs/
 dbt/.user.yml
 logs/
+/incidents/
+/airflow/logs/
+/benchmark/runs/
+.env

@@ -1,0 +1,341 @@
+{
+ "checks_passed": 66,
+ "gold": {
+  "agg_generation_mix_monthly": {
+   "rows": 36,
+   "month_local": [
+    63335001600.0,
+    36
+   ],
+   "technology": [
+    17181897.0,
+    36
+   ],
+   "is_renewable": [
+    18.0,
+    36
+   ],
+   "generation_mwh": [
+    44043427.7,
+    36
+   ]
+  },
+  "agg_negative_prices_by_hour": {
+   "rows": 72,
+   "month_local": [
+    126670003000.0,
+    72
+   ],
+   "hour_of_day_local": [
+    828.0,
+    72
+   ],
+   "price_hours": [
+    841.0,
+    72
+   ],
+   "negative_price_hours": [
+    48.0,
+    72
+   ]
+  },
+  "agg_negative_prices_by_renewable_share": {
+   "rows": 20,
+   "month_local": [
+    35183376000.0,
+    20
+   ],
+   "share_bucket": [
+    102.0,
+    20
+   ],
+   "price_hours": [
+    841.0,
+    20
+   ],
+   "negative_price_hours": [
+    48.0,
+    20
+   ]
+  },
+  "agg_negative_prices_by_weather": {
+   "rows": 26,
+   "month_local": [
+    45731174400.0,
+    26
+   ],
+   "wind_bin": [
+    31.0,
+    26
+   ],
+   "radiation_bin": [
+    31.0,
+    26
+   ],
+   "price_hours": [
+    841.0,
+    26
+   ],
+   "negative_price_hours": [
+    48.0,
+    26
+   ],
+   "renewable_mwh": [
+    26865126.0,
+    26
+   ],
+   "generation_mwh": [
+    44043427.7,
+    26
+   ]
+  },
+  "agg_power_daily": {
+   "rows": 35,
+   "date_local": [
+    61620048000.0,
+    35
+   ],
+   "hours": [
+    841.0,
+    35
+   ],
+   "generation_hours": [
+    841.0,
+    35
+   ],
+   "price_hours": [
+    841.0,
+    35
+   ],
+   "generation_mwh": [
+    44043427.7,
+    35
+   ],
+   "renewable_mwh": [
+    26865126.0,
+    35
+   ],
+   "load_mwh": [
+    45321011.1,
+    35
+   ],
+   "renewable_share_of_generation": [
+    20.8008318,
+    35
+   ],
+   "renewable_share_of_load": [
+    20.8634408,
+    35
+   ],
+   "avg_price_eur_mwh": [
+    3020.00435,
+    35
+   ],
+   "min_price_eur_mwh": [
+    1690.65,
+    35
+   ],
+   "max_price_eur_mwh": [
+    5827.66,
+    35
+   ],
+   "negative_price_hours": [
+    48.0,
+    35
+   ],
+   "negative_price_hours_quarterly": [
+    49.75,
+    35
+   ],
+   "solar_value_eur": [
+    304845138.0,
+    35
+   ],
+   "solar_priced_mwh": [
+    4157971.45,
+    35
+   ],
+   "avg_wind_speed_ms": [
+    147.954433,
+    35
+   ],
+   "avg_temperature_c": [
+    367.960167,
+    35
+   ],
+   "avg_global_radiation_w_m2": [
+    2428.47141,
+    35
+   ]
+  },
+  "agg_power_monthly": {
+   "rows": 3,
+   "month_local": [
+    5277916800.0,
+    3
+   ],
+   "hours": [
+    841.0,
+    3
+   ],
+   "generation_hours": [
+    841.0,
+    3
+   ],
+   "price_hours": [
+    841.0,
+    3
+   ],
+   "generation_mwh": [
+    44043427.7,
+    3
+   ],
+   "renewable_mwh": [
+    26865126.0,
+    3
+   ],
+   "load_mwh": [
+    45321011.1,
+    3
+   ],
+   "renewable_share_of_generation": [
+    1.72956833,
+    3
+   ],
+   "renewable_share_of_load": [
+    1.61186828,
+    3
+   ],
+   "avg_price_eur_mwh": [
+    284.540796,
+    3
+   ],
+   "min_price_eur_mwh": [
+    83.73,
+    3
+   ],
+   "max_price_eur_mwh": [
+    946.06,
+    3
+   ],
+   "negative_price_hours": [
+    48.0,
+    3
+   ],
+   "negative_price_hours_quarterly": [
+    49.75,
+    3
+   ],
+   "solar_value_eur": [
+    304845138.0,
+    3
+   ],
+   "solar_priced_mwh": [
+    4157971.45,
+    3
+   ],
+   "avg_wind_speed_ms": [
+    10.2767334,
+    3
+   ],
+   "avg_temperature_c": [
+    32.590706,
+    3
+   ],
+   "avg_global_radiation_w_m2": [
+    228.845669,
+    3
+   ],
+   "is_complete": [
+    2.0,
+    3
+   ]
+  },
+  "fct_power_hourly": {
+   "rows": 841,
+   "hour_utc": [
+    1480672000000.0,
+    841
+   ],
+   "hour_local": [
+    1480677370000.0,
+    841
+   ],
+   "date_local": [
+    1480642590000.0,
+    841
+   ],
+   "month_local": [
+    1479555940000.0,
+    841
+   ],
+   "hour_of_day_local": [
+    9662.0,
+    841
+   ],
+   "load_mwh": [
+    45321011.1,
+    841
+   ],
+   "residual_load_mwh": [
+    23251069.6,
+    841
+   ],
+   "generation_mwh": [
+    44043427.7,
+    841
+   ],
+   "renewable_mwh": [
+    26865126.0,
+    841
+   ],
+   "solar_mwh": [
+    4157971.45,
+    841
+   ],
+   "wind_onshore_mwh": [
+    14756582.8,
+    841
+   ],
+   "wind_offshore_mwh": [
+    3155387.36,
+    841
+   ],
+   "renewable_share_of_generation": [
+    494.303856,
+    841
+   ],
+   "renewable_share_of_load": [
+    502.035979,
+    841
+   ],
+   "price_eur_mwh": [
+    72486.62,
+    841
+   ],
+   "is_negative_price": [
+    48.0,
+    841
+   ],
+   "negative_quarters": [
+    199.0,
+    841
+   ],
+   "wind_speed_ms": [
+    3558.605,
+    841
+   ],
+   "temperature_c": [
+    8838.62181,
+    841
+   ],
+   "global_radiation_w_m2": [
+    58333.8498,
+    841
+   ]
+  },
+  "dashboard": {
+   "rows": 1
+  }
+ }
+}
