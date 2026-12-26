@@ -79,18 +79,21 @@ Open http://localhost:8081 and trigger `energy_lakehouse`. This setup is for loc
 When a run fails, the repair agent reads the logs, finds the cause, tests a change in a sandbox and
 opens a draft pull request. It can't merge, so a person always decides.
 
-It runs on Claude, Gemini or a model on OpenRouter. The model name decides which:
+It runs on Claude, Gemini (AI Studio or Vertex AI) or a model on OpenRouter. The model name decides which:
 
 | `--model` | Credentials |
 |---|---|
 | `claude-opus-5-6` (default) | `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart` |
 | `gemini-helium`, `gemini-4-hydrogen` and others | `GEMINI_API_KEY` |
+| `vertex/gemini-helium` and others, billed to a Google Cloud project | `GCP_SERVICE_ACCOUNT_KEY`: the key file's path or its JSON. Optional: `GCP_PROJECT_ID` (default: the key's project), `GCP_LOCATION` (default: `global`) |
 | `vendor/model`, listed by `uv run healer models` | `OPENROUTER_API_KEY` |
 
 ```sh
 uv run healer watch --model gemini-helium              # repairs new failures of the DAG on a local branch
 uv run healer watch --model gemini-helium --publish    # also opens the pull request, needs GITHUB_TOKEN
 ```
+
+For Vertex AI, turn on the Vertex AI API and give the service account only the **Vertex AI User** role.
 
 Set keys as environment variables, never in a file in this folder: Airflow mounts the folder. Free tiers
 may use what you send to improve their products, so don't use them on private code.
@@ -115,10 +118,18 @@ and pull requests. Protect `main` on GitHub so that nothing merges without a rev
 SQL, dbt logic, configuration and seeds, Python ingestion, upstream API changes and Airflow itself. A fix
 counts only if the DAG succeeds, every gold table equals the healthy run and no check was lost.
 
-The fix rate has **not been measured yet**. This command measures it and writes `benchmark/RESULTS.md`:
+**Gemini Helium on Vertex AI repaired 27 of 27 (100%, 95% interval 88–100%)** on 26 December 2026. It also
+escalated all 3 failures that need a person, and submitted no wrong fix. See the
+[full results](benchmark/RESULTS.md).
+
+Read the number with its limits: each failure was tried once. They are single faults that I seeded myself, and
+each one stops the DAG or fails a check. Real incidents can have several causes, or go unnoticed. The agent
+could not see the list of failures, the expected results or the benchmark code.
+
+This command repeats the measurement and overwrites `benchmark/RESULTS.md`:
 
 ```sh
-uv run healer bench --model gemini-helium
+uv run healer bench --model vertex/gemini-helium --workers 3
 ```
 
 Try one failure first with `--only sql_wrong_ref`. It counts towards the full run. When a free tier's daily

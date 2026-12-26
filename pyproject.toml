@@ -18,7 +18,7 @@ healer = "healer.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6", {include-group = "healer"}]
-healer = ["anthropic>=2.25,<3"]
+healer = ["anthropic>=2.25,<3", "google-auth[requests]>=2.35,<3"]
 
 [build-system]
 requires = ["hatchling"]

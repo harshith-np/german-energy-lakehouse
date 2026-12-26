@@ -1,6 +1,6 @@
-"""Run the repair agent on Gemini or OpenRouter, within the limits of their free tiers.
+"""Run the repair agent on Gemini, Vertex AI or OpenRouter.
 
-Both offer the same chat format. They differ in how they report limits and errors.
+All offer the same chat format. They differ in sign-in, limits and errors.
 """
 
 import json
@@ -56,6 +56,10 @@ class Service:
     def check_model(self, model: str) -> int:
         """Raise if the model cannot be used, else return its output limit."""
         raise NotImplementedError
+
+    def model_name(self, model: str) -> str:
+        """The name the service itself uses."""
+        return model
 
     def check_quota(self, model: str) -> None:
         """Raise if today's requests are known to be used up."""
@@ -126,11 +130,79 @@ class Gemini(Service):
         return {"reasoning_effort": effort}
 
 
-OPENROUTER, GEMINI = OpenRouter(), Gemini()
+class Vertex(Gemini):
+    """Gemini billed to a Google Cloud project. Signs in with a service account."""
+
+    name = "Vertex AI"
+    keys = ("GCP_SERVICE_ACCOUNT_KEY",)
+
+    def __init__(self):
+        super().__init__()
+        self._credentials, self._sign_in = None, threading.Lock()
+
+    @property
+    def url(self) -> str:
+        project = os.environ.get("GCP_PROJECT_ID") or self.credentials().project_id
+        place = os.environ.get("GCP_LOCATION") or "global"
+        for value in (project, place):
+            if not re.fullmatch(r"[a-z0-9][a-z0-9:.-]*", value or ""):
+                raise Interrupted("GCP_PROJECT_ID or GCP_LOCATION is not valid")
+        host = "" if place == "global" else f"{place}-"
+        return (
+            f"https://{host}aiplatform.googleapis.com/v1"
+            f"/projects/{project}/locations/{place}/endpoints/openapi"
+        )
+
+    def credentials(self):
+        """From GCP_SERVICE_ACCOUNT_KEY, which holds the JSON itself or the path of its file."""
+        from google.oauth2 import service_account
+
+        if self._credentials is None:
+            value = os.environ.get(self.keys[0], "").strip()
+            if value[:1] == value[-1:] == '"':  # Windows copies paths with quotes
+                value = value[1:-1]
+            if not value:
+                raise Interrupted(f"{self.keys[0]} is not set")
+            try:
+                text = value if value.startswith("{") else Path(value).read_text("utf-8-sig")
+                self._credentials = service_account.Credentials.from_service_account_info(
+                    json.loads(text), scopes=["https://www.googleapis.com/auth/cloud-platform"]
+                )
+            except (OSError, ValueError, AttributeError):
+                # The original error is dropped because it could quote the key.
+                raise Interrupted(f"{self.keys[0]} holds no usable service account key") from None
+        return self._credentials
+
+    def headers(self) -> dict[str, str]:
+        from google.auth.exceptions import GoogleAuthError
+        from google.auth.transport.requests import Request
+
+        with self._sign_in:
+            credentials = self.credentials()
+            if not credentials.valid:  # tokens last an hour, a benchmark can take longer
+                try:
+                    credentials.refresh(Request())
+                except GoogleAuthError as error:
+                    raise Interrupted(f"{self.name} sign-in failed: {error.args[0]}") from None
+            return {"Authorization": f"Bearer {credentials.token}"}
+
+    def check_model(self, model: str) -> int:
+        if model.endswith("-latest"):
+            raise Interrupted(f"{model} can change between requests, so choose a fixed model")
+        self.headers()
+        return MAX_TOKENS
+
+    def model_name(self, model: str) -> str:
+        return "google/" + model.removeprefix("vertex/")
+
+
+OPENROUTER, GEMINI, VERTEX = OpenRouter(), Gemini(), Vertex()
 
 
 def service(model: str) -> Service | None:
     """OpenRouter names models vendor/model. None means the Claude API."""
+    if model.startswith("vertex/"):
+        return VERTEX
     if "/" in model:
         return OPENROUTER
     return GEMINI if model.startswith("gemini-") else None
@@ -268,7 +340,7 @@ def converse(
     by_name = {tool.name: tool for tool in tools}
     specs = [tool.to_dict() for tool in tools]
     request = {
-        "model": model,
+        "model": host.model_name(model),
         "max_tokens": min(MAX_TOKENS, limit),
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": first}],
         "tools": [
@@ -290,9 +362,12 @@ def converse(
         outcome.turns += 1
         usage = answer.get("usage") or {}
         cached = (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
-        outcome.usage["input_tokens"] += (usage.get("prompt_tokens") or 0) - cached
+        prompt, output = usage.get("prompt_tokens") or 0, usage.get("completion_tokens") or 0
+        # Google bills thinking as output but counts it only in the total.
+        output = max(output, (usage.get("total_tokens") or 0) - prompt)
+        outcome.usage["input_tokens"] += prompt - cached
         outcome.usage["cache_read_input_tokens"] += cached
-        outcome.usage["output_tokens"] += usage.get("completion_tokens") or 0
+        outcome.usage["output_tokens"] += output
         if usage.get("cost") is not None:  # only OpenRouter reports it
             outcome.cost_usd = round((outcome.cost_usd or 0) + usage["cost"], 6)
         provider = answer.get("provider")

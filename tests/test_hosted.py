@@ -396,3 +396,77 @@ def test_interrupted_attempt_is_not_scored(monkeypatch):
         bench.attempt(FAULTS["sql_wrong_ref"], "agent", {})
     monkeypatch.setattr(agent, "repair", lambda *_: Outcome())
     assert bench.attempt(FAULTS["sql_wrong_ref"], "agent", {})["result"] == "gave_up"
+
+
+# --- Vertex AI ---
+
+
+@pytest.fixture
+def vertex(api, monkeypatch):
+    """A throwaway key made here, and Google's sign-in replaced by a counter."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from google.oauth2 import service_account
+
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+    api.key = json.dumps(
+        {
+            "type": "service_account", "project_id": "from-key", "private_key_id": "1",
+            "private_key": private.decode(), "client_email": "a@from-key.example",
+            "token_uri": "https://oauth2.googleapis.com/token",
+        }
+    )  # fmt: skip
+    api.sign_ins = 0
+
+    def refresh(self, request):
+        api.sign_ins += 1
+        self.token, self.expiry = f"token-{api.sign_ins}", None
+
+    monkeypatch.setattr(service_account.Credentials, "refresh", refresh)
+    monkeypatch.setattr(hosted.VERTEX, "_credentials", None)
+    monkeypatch.setenv("GCP_SERVICE_ACCOUNT_KEY", api.key)
+    monkeypatch.delenv("GCP_PROJECT_ID", raising=False)
+    monkeypatch.delenv("GCP_LOCATION", raising=False)
+    monkeypatch.setattr(agent, "MODEL", "vertex/gemini-helium")
+    return api
+
+
+def test_vertex_address(vertex, monkeypatch):
+    path = "aiplatform.googleapis.com/v1/projects/{}/locations/{}/endpoints/openapi"
+    assert hosted.VERTEX.url == "https://" + path.format("from-key", "global")
+    monkeypatch.setenv("GCP_PROJECT_ID", "mine")
+    monkeypatch.setenv("GCP_LOCATION", "europe-west3")
+    assert hosted.VERTEX.url == "https://europe-west3-" + path.format("mine", "europe-west3")
+    monkeypatch.setenv("GCP_LOCATION", "evil.example/")
+    with pytest.raises(Interrupted, match="not valid"):
+        _ = hosted.VERTEX.url
+
+
+def test_vertex_repair_signs_in_once(vertex, broken, monkeypatch):
+    monkeypatch.setattr(hosted.Vertex, "url", hosted.GEMINI.url)
+    vertex.script = [says(("edit_file", EDIT), ("run_pipeline", {})), says(("submit_fix", FIX))]
+    vertex.script[0][1]["usage"]["total_tokens"] = 135  # 100 in, 10 out, 25 thinking
+    outcome = agent.repair(broken, RED, lambda: GREEN)
+    assert outcome.action == "fix" and outcome.usage["output_tokens"] == 35 + 10
+    assert vertex.requests[0]["model"] == "google/gemini-helium"
+    assert vertex.authorization == "Bearer token-1" and vertex.sign_ins == 1
+
+
+@pytest.mark.parametrize("form", ["{}", '"{}"'])
+def test_vertex_key_may_be_a_file(vertex, monkeypatch, tmp_path, form):
+    (tmp_path / "key.json").write_text(vertex.key, "utf-8")
+    monkeypatch.setenv("GCP_SERVICE_ACCOUNT_KEY", form.format(tmp_path / "key.json"))
+    agent.check_ready()
+    assert vertex.sign_ins == 1
+
+
+@pytest.mark.parametrize("value", ["", "{SECRET", '{"private_key": "SECRET"}', "SECRET.json"])
+def test_vertex_bad_key_interrupts_without_showing_it(vertex, monkeypatch, value):
+    monkeypatch.setenv("GCP_SERVICE_ACCOUNT_KEY", value)
+    with pytest.raises(Interrupted, match="GCP_SERVICE_ACCOUNT_KEY") as caught:
+        agent.check_ready()
+    assert "SECRET" not in str(caught.value) and caught.value.__suppress_context__ is bool(value)

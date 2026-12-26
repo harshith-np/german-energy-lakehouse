@@ -114,7 +114,9 @@ def main(argv: list[str] | None = None) -> None:
             p.add_argument("--replay", action="store_true", help="use the offline sample data")
     for command in ("bench", "repair", "watch"):
         sub.choices[command].add_argument(
-            "--model", help="gemini-… uses Gemini, vendor/model OpenRouter, others the Claude API"
+            "--model",
+            help="gemini-… uses Gemini, vertex/gemini-… Vertex AI, vendor/model OpenRouter, "
+            "others the Claude API",
         )
     sub.add_parser("models", help="list free OpenRouter models that can call tools")
     args = parser.parse_args(argv)
