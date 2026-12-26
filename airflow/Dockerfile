@@ -24,5 +24,9 @@ ENV AIRFLOW__CORE__DAGS_FOLDER=/repo/airflow/dags \
     DBT_LOG_PATH=/tmp/dbt/logs \
     DBT_SEND_ANONYMOUS_USAGE_STATS=False \
     PYTHONDONTWRITEBYTECODE=1 \
-    NO_COLOR=1
-RUN airflow db migrate
+    NO_COLOR=1 \
+    USER=airflow \
+    HOME=/home/airflow
+# On Linux the sandbox runs as the host's user in group 0. That user has no name in this image,
+# hence USER and HOME above, and the group gets the owner's rights.
+RUN airflow db migrate && chmod -R g=u /opt/airflow /lake /out
