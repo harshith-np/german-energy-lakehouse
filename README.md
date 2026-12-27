@@ -4,6 +4,9 @@ Hourly German power data from SMARD and weather from the Deutscher Wetterdienst 
 bronze, silver and gold layers with dbt and DuckDB. A small dashboard shows the renewable share and
 negative day-ahead prices since January 2023.
 
+**[Live dashboard](https://harshith-np.github.io/german-energy-lakehouse/)** · [Wiki](https://github.com/harshith-np/german-energy-lakehouse/wiki) ·
+[The repair agent's first pull request](https://github.com/harshith-np/german-energy-lakehouse/pull/1)
+
 ## Quick start
 
 You need [uv](https://docs.astral.sh/uv/). No API keys are required.
@@ -62,7 +65,7 @@ manually with `live` ticked.
 `.github/workflows/refresh.yml` loads new data every day at 10:23 UTC, runs all dbt tests and publishes
 the dashboard to GitHub Pages. If a download or test fails, the last good dashboard stays online.
 
-To switch it on, push the project to GitHub and choose **Settings > Pages > Source: GitHub Actions**.
+To switch it on in your own copy, push the project to GitHub and choose **Settings > Pages > Source: GitHub Actions**.
 Start the first run from the **Actions** tab. GitHub pauses scheduled workflows in public repositories
 after 60 days without repository activity.
 
@@ -77,7 +80,8 @@ docker compose up --build
 Open http://localhost:8081 and trigger `energy_lakehouse`. This setup is for local use only.
 
 When a run fails, the repair agent reads the logs, finds the cause, tests a change in a sandbox and
-opens a draft pull request. It can't merge, so a person always decides.
+opens a draft pull request. It can't merge, so a person always decides. In
+[its first pull request](https://github.com/harshith-np/german-energy-lakehouse/pull/1) it repaired a wrong time zone, a fault placed on a demo branch on purpose.
 
 It runs on Claude, Gemini (AI Studio or Vertex AI) or a model on OpenRouter. The model name decides which:
 
